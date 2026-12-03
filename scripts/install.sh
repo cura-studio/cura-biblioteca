@@ -36,6 +36,9 @@ CURA_STATE_DIR="$APP_SUPPORT_DIR/CURA-Biblioteca"
 SNAPSHOT_PATH="$CURA_STATE_DIR/installed.json"
 LOG_PATH="$CURA_STATE_DIR/install.log"
 FONTS_DIR="$HOME/Library/Fonts"
+# pasta Downloads do aluno: so entra nela se ja existir (nunca a criamos). testes
+# sobrescrevem; os harnesses que nao definem caem no ramo "sem Downloads" e pulam.
+DOWNLOADS_DIR="$HOME/Downloads"
 
 # pasta compartilhada do Cura Upscaler (Photoshop). NAO e per-user de proposito:
 # o .atn que o aluno carrega no Photoshop tem este caminho CRAVADO dentro dele
@@ -1744,6 +1747,70 @@ acquire_lock() {
 # ---------------------------------------------------------------------------
 # Instalacao
 # ---------------------------------------------------------------------------
+# >>> organizacao
+# Pasta de organizacao do cura: a mesma "00_ORGANIZAÇÃO PASTA" do pacote 8.0/9.0
+# das aulas (01_Recebidos ... 05_Entrega), criada dentro da pasta Downloads do
+# aluno. Regras que NAO mudam sem pensar duas vezes:
+#   - UMA vez so. O marcador fica no estado do instalador; o auto-update (login +
+#     diaria) roda este mesmo script e nao pode recriar o que o aluno apagou ou
+#     renomeou de proposito.
+#   - nunca cria a pasta Downloads; so entra numa que ja existe.
+#   - NAO entra no snapshot (ITEM_PATHS): o --uninstall remove tudo que esta la, e
+#     aqui moram os projetos do aluno.
+#   - mkdir -p nunca sobrescreve nem apaga: pasta que ja existe fica como esta.
+#   - falhar aqui nunca derruba a instalacao (so loga). Sem marcador, tenta de
+#     novo na proxima rodada.
+ORGANIZACAO_ROOT_NAME="00_ORGANIZAÇÃO PASTA"
+ORGANIZACAO_TREE=(
+  "01_Recebidos"
+  "02_Referências"
+  "03_Desenvolvimento/01_2D_Desenhos 2D/01_Valorizadas"
+  "03_Desenvolvimento/01_2D_Desenhos 2D/02_Apoio"
+  "03_Desenvolvimento/01_2D_Desenhos 2D/03_Superados"
+  "03_Desenvolvimento/02_3D_Desenhos 3D/01_Apoio"
+  "03_Desenvolvimento/02_3D_Desenhos 3D/02_Superados"
+  "03_Desenvolvimento/03_CR_Croquis"
+  "03_Desenvolvimento/04_DG_Diagrama"
+  "03_Desenvolvimento/05_TX_Texto e Tabelas"
+  "03_Desenvolvimento/06_IM_Imagens"
+  "04_Apresentação/01_Peças Graficas"
+  "04_Apresentação/02_Pranchas e Cadernos"
+  "05_Entrega"
+)
+
+install_organizacao() {
+  local marker="$CURA_STATE_DIR/organizacao.criada"
+  local downloads="${DOWNLOADS_DIR:-}"
+  if [ -e "$marker" ]; then
+    log "organização: já criada em rodada anterior; não recriada."
+    return 0
+  fi
+  if [ -z "$downloads" ] || [ ! -d "$downloads" ]; then
+    log "aviso: pasta Downloads não encontrada (${downloads:-vazio}); pasta de organização não criada."
+    return 0
+  fi
+  local root="$downloads/$ORGANIZACAO_ROOT_NAME" rel falhou=0
+  for rel in "${ORGANIZACAO_TREE[@]}"; do
+    if ! mkdir -p "$root/$rel" 2>/dev/null; then
+      falhou=1
+      log "aviso: não consegui criar $root/$rel"
+    fi
+  done
+  if [ "$falhou" = "1" ]; then
+    warn "pasta de organização incompleta em $root (sem permissão em Downloads?) — o resto da biblioteca seguiu normal. log: $LOG_PATH."
+    return 0
+  fi
+  if printf '%s\n%s\n' "$(date -u +"%Y-%m-%dT%H:%M:%SZ")" "$root" > "$marker" 2>/dev/null; then
+    :
+  else
+    log "aviso: não consegui gravar o marcador $marker; a pasta existe, mas pode ser conferida de novo na próxima rodada."
+  fi
+  log "organização: criada em $root"
+  say "pasta de organização criada em: $root"
+  return 0
+}
+# <<< organizacao
+
 do_install() {
   log_header
   banner
@@ -2114,6 +2181,9 @@ do_install() {
   # Template cru, sem conversao V-Ray e sem alterar a preferencia de modelo
   # padrao. Falha segura a versao do snapshot para retentar no proximo update.
   install_templates
+
+  # pasta de organizacao nos Downloads (uma vez; fora do snapshot — ver o bloco acima)
+  install_organizacao || true
 
   # reconciliacao com a rodada anterior. o installed.json e reconstruido do
   # ZERO a cada rodada, entao item que saiu do manifest (fonte que virou .ttc,

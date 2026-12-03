@@ -964,6 +964,111 @@ function Remove-CuraTemplates {
     return $success
 }
 
+# >>> organizacao
+# Pasta de organização do cura: a mesma "00_ORGANIZAÇÃO PASTA" do pacote 8.0/9.0
+# das aulas (01_Recebidos ... 05_Entrega), criada dentro da pasta Downloads do
+# aluno. Regras que NÃO mudam sem pensar duas vezes:
+#   - UMA vez só. O marcador fica no estado do instalador; o auto-update (logon +
+#     diário) roda este mesmo script e não pode recriar o que o aluno apagou ou
+#     renomeou de propósito.
+#   - nunca cria a pasta Downloads; só entra numa que já existe.
+#   - NÃO entra no snapshot: o -Uninstall remove tudo que está lá, e aqui moram
+#     os projetos do aluno.
+#   - CreateDirectory nunca sobrescreve nem apaga: pasta que já existe fica como está.
+#   - falhar aqui nunca derruba a instalação (só loga). Sem marcador, tenta de
+#     novo na próxima rodada.
+# Separador "/" de propósito: o .NET normaliza no Windows e o teste roda em
+# qualquer host.
+function Get-CuraOrganizacaoTree {
+    return @(
+        '01_Recebidos',
+        '02_Referências',
+        '03_Desenvolvimento/01_2D_Desenhos 2D/01_Valorizadas',
+        '03_Desenvolvimento/01_2D_Desenhos 2D/02_Apoio',
+        '03_Desenvolvimento/01_2D_Desenhos 2D/03_Superados',
+        '03_Desenvolvimento/02_3D_Desenhos 3D/01_Apoio',
+        '03_Desenvolvimento/02_3D_Desenhos 3D/02_Superados',
+        '03_Desenvolvimento/03_CR_Croquis',
+        '03_Desenvolvimento/04_DG_Diagrama',
+        '03_Desenvolvimento/05_TX_Texto e Tabelas',
+        '03_Desenvolvimento/06_IM_Imagens',
+        '04_Apresentação/01_Peças Graficas',
+        '04_Apresentação/02_Pranchas e Cadernos',
+        '05_Entrega'
+    )
+}
+
+# Pasta Downloads do usuário. Pode estar redirecionada (OneDrive, outro disco),
+# então pergunta ao Windows antes de cair no caminho padrão.
+function Get-CuraDownloadsPath {
+    $path = $null
+    try {
+        $shell = New-Object -ComObject Shell.Application
+        $path = $shell.NameSpace('shell:Downloads').Self.Path
+    } catch {
+        $path = $null
+    }
+    if ([string]::IsNullOrWhiteSpace($path)) {
+        try {
+            $key = '{374DE290-123F-4565-9164-39C4925E467B}'
+            $raw = (Get-ItemProperty -LiteralPath 'HKCU:\Software\Microsoft\Windows\CurrentVersion\Explorer\User Shell Folders' -Name $key -ErrorAction Stop).$key
+            $path = [Environment]::ExpandEnvironmentVariables([string]$raw)
+        } catch {
+            $path = $null
+        }
+    }
+    if ([string]::IsNullOrWhiteSpace($path)) {
+        $path = Join-Path ([Environment]::GetFolderPath('UserProfile')) 'Downloads'
+    }
+    return $path
+}
+
+function Install-CuraOrganizacao {
+    param(
+        [string]$DownloadsPath,
+        [Parameter(Mandatory = $true)][string]$MarkerPath,
+        [Parameter(Mandatory = $true)][string]$LogPath
+    )
+    $result = [PSCustomObject]@{ created = $false; reason = ''; root = '' }
+    if (Test-Path -LiteralPath $MarkerPath) {
+        $result.reason = 'marcador'
+        Write-CuraLog -LogPath $LogPath -Message 'organização: já criada em rodada anterior; não recriada.'
+        return $result
+    }
+    if ([string]::IsNullOrWhiteSpace($DownloadsPath) -or -not (Test-Path -LiteralPath $DownloadsPath -PathType Container)) {
+        $result.reason = 'sem-downloads'
+        Write-CuraLog -LogPath $LogPath -Message "aviso: pasta Downloads não encontrada ($DownloadsPath); pasta de organização não criada."
+        return $result
+    }
+    $root = Join-Path $DownloadsPath '00_ORGANIZAÇÃO PASTA'
+    $falhou = $false
+    foreach ($rel in (Get-CuraOrganizacaoTree)) {
+        try {
+            [void][System.IO.Directory]::CreateDirectory((Join-Path $root $rel))
+        } catch {
+            $falhou = $true
+            Write-CuraLog -LogPath $LogPath -Message "aviso: não consegui criar $rel em $root ($($_.Exception.Message))"
+        }
+    }
+    if ($falhou) {
+        $result.reason = 'falha'
+        Write-CuraLog -LogPath $LogPath -Message "pasta de organização incompleta em $root (sem permissão em Downloads?) - o resto da biblioteca seguiu normal. log: $LogPath."
+        return $result
+    }
+    try {
+        $stamp = (Get-Date).ToUniversalTime().ToString('yyyy-MM-ddTHH:mm:ssZ')
+        [System.IO.File]::WriteAllText($MarkerPath, "$stamp`r`n$root`r`n", (New-Object System.Text.UTF8Encoding($false)))
+    } catch {
+        Write-CuraLog -LogPath $LogPath -Message "aviso: não consegui gravar o marcador $MarkerPath; a pasta existe, mas pode ser conferida de novo na próxima rodada."
+    }
+    $result.created = $true
+    $result.reason = 'criada'
+    $result.root = $root
+    Write-CuraLog -LogPath $LogPath -Message "pasta de organização criada em: $root"
+    return $result
+}
+# <<< organizacao
+
 function Test-CuraUpToDate {
     # Decide se dá pra pular a instalação inteira (no-op). Só quando NADA mudou:
     # mesma biblioteca_version no snapshot, toda versão do SketchUp detectada já
@@ -1978,6 +2083,14 @@ public static extern IntPtr SendMessageTimeout(IntPtr hWnd, uint msg, IntPtr wPa
         # Template nativo: todas as versões compatíveis, independente do mínimo dos plugins.
         $templateResult = Install-CuraTemplates -Manifest $manifest -OldSnapshot $oldSnapshot -DetectedVersions $allVersions -BaseUrl $BaseUrl -TempDir $TempDir -LogPath $LogPath -Quiet:$Quiet
         if (-not $templateResult.success) { $hadErrors = $true }
+
+        # Pasta de organização nos Downloads (uma vez; fora do snapshot e nunca
+        # derruba a instalação - ver Install-CuraOrganizacao).
+        try {
+            $null = Install-CuraOrganizacao -DownloadsPath (Get-CuraDownloadsPath) -MarkerPath (Join-Path $AppDataDir 'organizacao.criada') -LogPath $LogPath
+        } catch {
+            Write-CuraLog -LogPath $LogPath -Message "aviso: pasta de organização não criada: $($_.Exception.Message)"
+        }
 
         # --- 9. Snapshot (para desinstalação futura) ---
         # Se algum item falhou (sha256/download/extração), grava a

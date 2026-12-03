@@ -7,6 +7,7 @@ on:
     paths:
       - 'scripts/install.*'
       - 'tools/test_template_*'
+      - 'tools/test_organizacao_*'
       - 'tools/test_plugin_*'
       - 'tools/test_distribution_*'
       - 'tools/test_fonts_*'
@@ -20,6 +21,7 @@ on:
     paths:
       - 'scripts/install.*'
       - 'tools/test_template_*'
+      - 'tools/test_organizacao_*'
       - 'tools/test_plugin_*'
       - 'tools/test_distribution_*'
       - 'tools/test_fonts_*'
@@ -47,6 +49,9 @@ jobs:
       - name: fontes já instaladas no Windows PowerShell 5.1
         shell: powershell
         run: ./tools/test_fonts_windows.ps1
+      - name: pasta de organização nos Downloads no Windows PowerShell 5.1
+        shell: powershell
+        run: ./tools/test_organizacao_windows.ps1
   mac:
     runs-on: macos-latest
     steps:
@@ -57,6 +62,8 @@ jobs:
         run: /bin/bash tools/test_plugin_mac.sh
       - name: posse dos canais no bash 3.2
         run: /bin/bash tools/test_distribution_mac.sh
+      - name: pasta de organização nos Downloads no bash 3.2
+        run: /bin/bash tools/test_organizacao_mac.sh
       - name: preparação privada dos canais no Python
         run: python3 tools/test_prepare_channels.py
       - name: integridade do manifest e payloads
