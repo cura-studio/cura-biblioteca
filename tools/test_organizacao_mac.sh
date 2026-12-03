@@ -45,9 +45,13 @@ run_org() { # $1=downloads $2=case_root ; devolve rc na saida e escreve $2/run.l
     log() { printf '%s\n' "$*" >> "$LOG_PATH"; }
     warn() { log "$*"; }
     say() { log "$*"; }
+    SUMMARY_ITEMS=()
+    summary_add() { SUMMARY_ITEMS+=("$1"); }
     source "$ROOT/organizacao.sh"
+    install_organizacao_ran=1
     install_organizacao
     [ "${#ITEM_PATHS[@]}" -eq 0 ] || { echo "snapshot recebeu item" >&2; exit 9; }
+    if [ "${#SUMMARY_ITEMS[@]}" -gt 0 ]; then printf '%s\n' "${SUMMARY_ITEMS[@]}" > "$case_root/summary.txt"; fi
   )
 }
 
@@ -64,7 +68,7 @@ C="$ROOT/c1"; mkdir -p "$C/Downloads"
 run_org "$C/Downloads" "$C"
 assert_tree "$C/Downloads/$NAME"
 [ -f "$C/state/organizacao.criada" ] || fail "marcador nao gravado"
-grep -q "pasta de organização criada em" "$C/run.log" || fail "aluno nao foi avisado"
+grep -q "^pasta de organização criada em: $C/Downloads/$NAME\$" "$C/summary.txt" || fail "o resumo nao recebeu o item da pasta criada"
 # o nome em disco bate byte a byte com o do pacote 8.0/9.0 (normalizacao incluida)
 ls "$C/Downloads" | grep -qx "$NAME" || fail "nome da raiz diferente do esperado"
 

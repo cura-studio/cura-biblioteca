@@ -62,7 +62,9 @@ try {
     Assert (Test-Path -LiteralPath (Join-Path $root '03_Desenvolvimento/02_3D_Desenhos 3D/02_Superados') -PathType Container) 'subpasta profunda'
     Assert (Test-Path -LiteralPath (Join-Path $root $apresentacao) -PathType Container) 'Apresentacao com acentos'
     Assert (Test-Path -LiteralPath $c.Marker) 'marcador gravado'
-    Assert (($script:Messages -join "`n") -like '*pasta de organiza*criada em*') 'aluno foi avisado'
+    Assert ($r.root -eq (Join-Path $c.Downloads $rootName)) 'devolve o caminho criado para o resumo final'
+    Assert ((Get-Content -LiteralPath $c.Log -Raw -Encoding UTF8) -like '*criada em*') 'log em arquivo registra a criacao'
+    Assert (-not (($script:Messages -join "`n") -like '*criada em*')) 'nao ecoa no console: o aviso vem no resumo final'
 
     # 3) segunda rodada: nao recria o que o aluno apagou
     Remove-Item -LiteralPath (Join-Path $root $referencias) -Recurse -Force

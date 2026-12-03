@@ -1064,10 +1064,100 @@ function Install-CuraOrganizacao {
     $result.created = $true
     $result.reason = 'criada'
     $result.root = $root
-    Write-CuraLog -LogPath $LogPath -Message "pasta de organização criada em: $root"
+    # só no arquivo de log: o aviso ao aluno vem no resumo final (Write-CuraSuccessSummary)
+    try {
+        Add-Content -LiteralPath $LogPath -Value ("[{0}] organização: criada em {1}" -f (Get-Date -Format 'yyyy-MM-dd HH:mm:ss'), $root) -Encoding UTF8
+    } catch {
+        # se o log não puder ser escrito, não trava o fluxo
+    }
     return $result
 }
 # <<< organizacao
+
+# >>> resumo
+# Resumo final amigável do console: lista do que foi feito, o aviso de
+# atualização automática e os próximos passos. A tela final do Setup.exe é outro
+# texto (installer.iss, FinishedLabel): o console fecha junto com o processo.
+# Só imprime; quem decide o que entra na lista é o fluxo principal.
+function Write-CuraSuccessSummary {
+    param(
+        [string]$PluginSummary,
+        [string]$VersionsList,
+        [int]$FontsCount,
+        [int]$TemplateCount,
+        [string]$OrganizacaoRoot,
+        [int]$PhotoshopCount,
+        [string]$PhotoshopDir,
+        [switch]$UpdaterFailed,
+        [string]$BelowMinNote,
+        [string]$LogPath
+    )
+    Write-Host ""
+    Write-Host "  tudo pronto! a biblioteca cura está instalada. veja o que foi feito:"
+    Write-Host ""
+    if (-not [string]::IsNullOrWhiteSpace($PluginSummary)) {
+        Write-Host "    - plugin $PluginSummary instalado no SketchUp $VersionsList"
+    } else {
+        Write-Host "    - plugin cura | ferramentas: nenhum plugin da Biblioteca foi substituído; instalações de outros canais (como a Extension Warehouse) foram preservadas"
+    }
+    if ($TemplateCount -eq 1) {
+        Write-Host "    - template CURA instalado (seu modelo padrão não foi alterado)"
+    } elseif ($TemplateCount -gt 1) {
+        Write-Host "    - template CURA instalado em $TemplateCount versões do SketchUp (seu modelo padrão não foi alterado)"
+    }
+    if (-not [string]::IsNullOrWhiteSpace($OrganizacaoRoot)) {
+        Write-Host "    - pasta de organização criada em: $OrganizacaoRoot"
+    }
+    if ($FontsCount -eq 1) {
+        Write-Host "    - 1 fonte instalada"
+    } elseif ($FontsCount -gt 1) {
+        Write-Host "    - $FontsCount fontes instaladas"
+    }
+    if ($PhotoshopCount -gt 0) {
+        Write-Host "    - cura upscaler instalado para o Photoshop"
+    }
+    if (-not [string]::IsNullOrWhiteSpace($BelowMinNote)) {
+        Write-Host ""
+        Write-Host "  atenção: $BelowMinNote"
+    }
+    Write-Host ""
+    Write-Host "  atualização automática"
+    if ($UpdaterFailed) {
+        Write-Host "    não foi possível ativar neste computador (política ou permissão do Windows)."
+        Write-Host "    para receber versões novas, rode este instalador de novo quando o suporte avisar."
+    } else {
+        Write-Host "    a biblioteca se atualiza sozinha: quando você entra no Windows e uma"
+        Write-Host "    vez por dia, com o SketchUp fechado. o que ela instalou fica sempre na"
+        Write-Host "    versão mais recente, e você não precisa rodar este instalador de novo."
+    }
+    Write-Host ""
+    Write-Host "  próximos passos"
+    $n = 1
+    if (-not [string]::IsNullOrWhiteSpace($PluginSummary)) {
+        Write-Host "    $n. abra o SketchUp e confira o menu Extensões > cura | ferramentas"
+        $n++
+    }
+    if ($FontsCount -gt 0) {
+        Write-Host "    $n. se alguma fonte não aparecer no seu programa, feche e abra o programa"
+        Write-Host "       (ou faça logoff e login)"
+        $n++
+    }
+    if ($PhotoshopCount -gt 0) {
+        Write-Host "    $n. pra ligar o atalho F2 do cura upscaler, abra o Photoshop em"
+        Write-Host "       Arquivo > Scripts > Procurar e escolha"
+        Write-Host "       $PhotoshopDir\instalar-cura-upscaler.jsx (uma vez só)"
+        $n++
+    }
+    if ($n -eq 1) {
+        Write-Host "    nenhum: está tudo certo."
+    }
+    Write-Host ""
+    # aviso de beta - remover quando a biblioteca sair do beta (ver README).
+    Write-Host "  esta é uma versão beta: seguimos testando e corrigindo. se algo falhar, mande o log pro suporte."
+    Write-Host "  log: $LogPath"
+    Write-Host ""
+}
+# <<< resumo
 
 function Test-CuraUpToDate {
     # Decide se dá pra pular a instalação inteira (no-op). Só quando NADA mudou:
@@ -1145,6 +1235,24 @@ function Test-CuraUpToDate {
         }
     }
     return $true
+}
+
+# O console some quando o instalador termina e a tela final do Setup.exe é texto
+# fixo: esta marca é como ela sabe se a frase "se atualiza sozinha" é verdade
+# neste computador (installer.iss lê updater.falhou). Só informativa: nunca
+# derruba a instalação.
+function Set-CuraUpdaterMarker {
+    param([string]$AppDataDir, [bool]$Failed)
+    try {
+        $marker = Join-Path $AppDataDir 'updater.falhou'
+        if ($Failed) {
+            [IO.File]::WriteAllText($marker, 'auto-update indisponivel')
+        } elseif (Test-Path -LiteralPath $marker) {
+            Remove-Item -LiteralPath $marker -Force
+        }
+    } catch {
+        # ignora
+    }
 }
 
 function Register-CuraUpdater {
@@ -1230,6 +1338,7 @@ exit `$code
         Write-CuraLog -LogPath $LogPath -Message "aviso: não foi possível registrar o auto-update: $($_.Exception.Message)"
         $script:UpdaterFailed = $true
     }
+    Set-CuraUpdaterMarker -AppDataDir $AppDataDir -Failed ([bool]$script:UpdaterFailed)
 }
 
 function Unregister-CuraUpdater {
@@ -2086,8 +2195,10 @@ public static extern IntPtr SendMessageTimeout(IntPtr hWnd, uint msg, IntPtr wPa
 
         # Pasta de organização nos Downloads (uma vez; fora do snapshot e nunca
         # derruba a instalação - ver Install-CuraOrganizacao).
+        $organizacaoRoot = ''
         try {
-            $null = Install-CuraOrganizacao -DownloadsPath (Get-CuraDownloadsPath) -MarkerPath (Join-Path $AppDataDir 'organizacao.criada') -LogPath $LogPath
+            $orgResult = Install-CuraOrganizacao -DownloadsPath (Get-CuraDownloadsPath) -MarkerPath (Join-Path $AppDataDir 'organizacao.criada') -LogPath $LogPath
+            if ($orgResult.created) { $organizacaoRoot = $orgResult.root }
         } catch {
             Write-CuraLog -LogPath $LogPath -Message "aviso: pasta de organização não criada: $($_.Exception.Message)"
         }
@@ -2196,19 +2307,13 @@ public static extern IntPtr SendMessageTimeout(IntPtr hWnd, uint msg, IntPtr wPa
             exit 2
         }
 
-        Write-Host "ok / $msg"
-        Write-Host "abra o SketchUp > extensões pra conferir."
-        if ($installedFonts.Count -gt 0) {
-            Write-Host "se alguma fonte não aparecer no seu programa, feche e abra o programa (ou faça logoff e login)."
-        }
-        if ($psHint) { Write-Host $psHint }
-        if ($script:UpdaterFailed) { Write-Host "a atualização automática não pôde ser ativada neste computador (política ou permissão do windows). para receber versões novas, rode este instalador de novo quando o suporte avisar." }
+        # a linha "resumo: ok / ..." continua no log: é o que o suporte lê.
+        try { Add-Content -LiteralPath $LogPath -Value ("[{0}] resumo: ok / {1}" -f (Get-Date -Format 'yyyy-MM-dd HH:mm:ss'), $msg) -Encoding UTF8 } catch { }
+        $belowNote = ''
         if ($mantidosAbaixoDoMinimo.Count -gt 0) {
-            Write-Host "o cura | ferramentas continua instalado no seu SketchUp $($mantidosAbaixoDoMinimo -join ', '), mas não recebe mais atualização - a partir desta versão pedimos o $($manifest.min_sketchup). pra tirar, use o desinstalador."
+            $belowNote = "o cura | ferramentas continua instalado no seu SketchUp $($mantidosAbaixoDoMinimo -join ', '), mas não recebe mais atualização - a partir desta versão pedimos o $($manifest.min_sketchup). pra tirar, use o desinstalador."
         }
-        # aviso de beta - remover quando a biblioteca sair do beta (ver README).
-        Write-Host "esta é uma versão beta: seguimos testando e corrigindo. se algo falhar, mande o log pro suporte."
-        Write-Host "log: $LogPath"
+        Write-CuraSuccessSummary -PluginSummary ($pluginSummaryParts -join ', ') -VersionsList $versionsList -FontsCount $installedFonts.Count -TemplateCount @($templateResult.receipts).Count -OrganizacaoRoot $organizacaoRoot -PhotoshopCount $installedPhotoshop.Count -PhotoshopDir $script:PhotoshopDir -UpdaterFailed:([bool]$script:UpdaterFailed) -BelowMinNote $belowNote -LogPath $LogPath
         exit 0
     } finally {
         # Directory.Delete (.NET) em vez de Remove-Item -Recurse: a pasta de

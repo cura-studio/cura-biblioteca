@@ -1172,8 +1172,13 @@ install_templates() {
         HAD_ERROR=1
       fi
     done
-    if [ "$templates_installed" -gt 0 ] && [ "$QUIET" != "1" ]; then
-      say "template CURA instalado na pasta Templates de $templates_installed versões do SketchUp. seu modelo padrão não foi alterado."
+    if [ "$templates_installed" -gt 0 ]; then
+      log "template CURA instalado em $templates_installed versão(ões) do SketchUp."
+      if [ "$templates_installed" = "1" ]; then
+        summary_add "template CURA instalado (seu modelo padrão não foi alterado)"
+      else
+        summary_add "template CURA instalado em $templates_installed versões do SketchUp (seu modelo padrão não foi alterado)"
+      fi
     fi
   fi
   return 0
@@ -1747,6 +1752,62 @@ acquire_lock() {
 # ---------------------------------------------------------------------------
 # Instalacao
 # ---------------------------------------------------------------------------
+# >>> resumo
+# Resumo final da instalacao interativa: lista do que foi feito, o aviso de
+# atualizacao automatica e os proximos passos. Os itens chegam por summary_add
+# (template, organizacao) e pelas contagens globais (fontes, upscaler). So
+# imprime em modo interativo; o log continua com a linha "resumo: ok / ..." de
+# sempre, que e o que o suporte le.
+summary_add() { SUMMARY_ITEMS+=("$1"); }
+
+# $1 = "plugin vX" instalado (vazio se nada foi substituido), $2 = anos do SketchUp
+# ("2025, 2026"), $3 = nota de versoes sem suporte (pode ser vazia)
+print_success_summary() {
+  local plugin_desc="$1" years_desc="$2" skipped_note="$3"
+  local item n=1
+  printf '\n  %s%studo pronto!%s a biblioteca cura está instalada. veja o que foi feito:\n\n' "$C_BOLD" "$C_VERDE" "$C_RESET"
+  if [ -n "$plugin_desc" ]; then
+    printf '    - plugin %s instalado no SketchUp %s\n' "$plugin_desc" "$years_desc"
+  else
+    printf '    - plugin cura | ferramentas: nenhum plugin da Biblioteca foi substituído; instalações de outros canais (como a Extension Warehouse) foram preservadas\n'
+  fi
+  if [ "${#SUMMARY_ITEMS[@]}" -gt 0 ]; then
+    for item in "${SUMMARY_ITEMS[@]}"; do
+      printf '    - %s\n' "$item"
+    done
+  fi
+  if [ "${FONTS_INSTALLED_COUNT:-0}" -gt 0 ]; then
+    printf '    - %s fontes instaladas\n' "$FONTS_INSTALLED_COUNT"
+  fi
+  if [ "${PHOTOSHOP_INSTALLED_COUNT:-0}" -gt 0 ]; then
+    printf '    - cura upscaler instalado para o Photoshop\n'
+  fi
+  if [ -n "$skipped_note" ]; then
+    printf '\n  atenção:%s\n' "$skipped_note"
+  fi
+  printf '\n  %satualização automática%s\n' "$C_BOLD" "$C_RESET"
+  printf '    a biblioteca se atualiza sozinha: quando você entra no computador e uma\n'
+  printf '    vez por dia, com o SketchUp fechado. o que ela instalou fica sempre na\n'
+  printf '    versão mais recente, e você não precisa rodar este instalador de novo.\n'
+  printf '\n  %spróximos passos%s\n' "$C_BOLD" "$C_RESET"
+  if [ -n "$plugin_desc" ]; then
+    printf '    %s. abra o SketchUp e confira o menu Extensões > cura | ferramentas\n' "$n"
+    n=$((n + 1))
+  fi
+  if [ "${PHOTOSHOP_INSTALLED_COUNT:-0}" -gt 0 ]; then
+    printf '    %s. pra ligar o atalho F2 do cura upscaler, abra o Photoshop em\n' "$n"
+    printf '       Arquivo > Scripts > Procurar e escolha\n'
+    printf '       %s/instalar-cura-upscaler.jsx (uma vez só)\n' "$PHOTOSHOP_DIR"
+    n=$((n + 1))
+  fi
+  if [ "$n" = "1" ]; then
+    printf '    nenhum: está tudo certo.\n'
+  fi
+  printf '\n  %s\n' "${BETA_NOTE:-}"
+  printf '  log: %s\n\n' "$LOG_PATH"
+}
+# <<< resumo
+
 # >>> organizacao
 # Pasta de organizacao do cura: a mesma "00_ORGANIZAÇÃO PASTA" do pacote 8.0/9.0
 # das aulas (01_Recebidos ... 05_Entrega), criada dentro da pasta Downloads do
@@ -1806,12 +1867,13 @@ install_organizacao() {
     log "aviso: não consegui gravar o marcador $marker; a pasta existe, mas pode ser conferida de novo na próxima rodada."
   fi
   log "organização: criada em $root"
-  say "pasta de organização criada em: $root"
+  summary_add "pasta de organização criada em: $root"
   return 0
 }
 # <<< organizacao
 
 do_install() {
+  SUMMARY_ITEMS=()
   log_header
   banner
 
@@ -2375,13 +2437,15 @@ do_install() {
     exit 2
   fi
 
+  # instalacao bem-sucedida: registra o auto-update (login + diaria) ANTES do
+  # resumo, porque a frase "se atualiza sozinha" so e verdade com o agendamento
+  # feito. em quiet so reescreve o plist se mudou, sem chamar launchctl.
+  register_updater
   if [ "$QUIET" != "1" ]; then
-    printf '%sok /%s %s\n' "$C_BOLD" "$C_RESET" "$msg"
+    local years_joined="$versions_desc"
+    print_success_summary "$ok_plugins_desc" "$years_joined" "$skipped_note"
   fi
   log "resumo: ok / $msg"
-  # instalacao bem-sucedida: registra o auto-update (login + diaria). em quiet
-  # so reescreve o plist se mudou, sem chamar launchctl.
-  register_updater
   exit 0
 }
 

@@ -6,8 +6,10 @@ on:
   push:
     paths:
       - 'scripts/install.*'
+      - 'windows/installer.iss'
       - 'tools/test_template_*'
       - 'tools/test_organizacao_*'
+      - 'tools/test_resumo_*'
       - 'tools/test_plugin_*'
       - 'tools/test_distribution_*'
       - 'tools/test_fonts_*'
@@ -20,8 +22,10 @@ on:
   pull_request:
     paths:
       - 'scripts/install.*'
+      - 'windows/installer.iss'
       - 'tools/test_template_*'
       - 'tools/test_organizacao_*'
+      - 'tools/test_resumo_*'
       - 'tools/test_plugin_*'
       - 'tools/test_distribution_*'
       - 'tools/test_fonts_*'
@@ -52,6 +56,15 @@ jobs:
       - name: pasta de organização nos Downloads no Windows PowerShell 5.1
         shell: powershell
         run: ./tools/test_organizacao_windows.ps1
+      - name: resumo final amigável no Windows PowerShell 5.1
+        shell: powershell
+        run: ./tools/test_resumo_windows.ps1
+      - name: instala inno setup (só para compilar)
+        run: choco install innosetup -y --no-progress
+      - name: compila installer.iss (sem publicar)
+        run: |
+          & "C:\Program Files (x86)\Inno Setup 6\ISCC.exe" "/DMyAppVersion=0.0.0-ci" windows\installer.iss
+          if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
   mac:
     runs-on: macos-latest
     steps:
@@ -64,6 +77,8 @@ jobs:
         run: /bin/bash tools/test_distribution_mac.sh
       - name: pasta de organização nos Downloads no bash 3.2
         run: /bin/bash tools/test_organizacao_mac.sh
+      - name: resumo final amigável no bash 3.2
+        run: /bin/bash tools/test_resumo_mac.sh
       - name: preparação privada dos canais no Python
         run: python3 tools/test_prepare_channels.py
       - name: integridade do manifest e payloads

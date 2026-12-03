@@ -53,11 +53,11 @@ Name: "brazilianportuguese"; MessagesFile: "compiler:Languages\BrazilianPortugue
 [Messages]
 brazilianportuguese.WelcomeLabel1=biblioteca cura
 brazilianportuguese.WelcomeLabel2=este instalador baixa e instala a versão mais recente dos plugins, fontes e template do método cura.%n%nesta é uma versão beta: seguimos testando e corrigindo.%n%nfeche o SketchUp antes de continuar.
-brazilianportuguese.FinishedHeadingLabel=pronto
+brazilianportuguese.FinishedHeadingLabel=tudo pronto!
 ; A linha do cura upscaler e a UNICA instrucao do passo F2 que sobrevive: o
 ; console do install.ps1 fecha junto com o processo e leva a dica embora. Sem
 ; ela, os 3 arquivos ficam na pasta compartilhada e ninguem liga o atalho.
-brazilianportuguese.FinishedLabel=biblioteca cura (beta) instalada. abra o SketchUp e confira o menu Extensões. o template CURA está disponível na seleção de templates; seu padrão não foi alterado.%n%npra ativar o cura upscaler no photoshop, siga o passo único da página do curso.%n%nachou algum problema? mande o log pro suporte.
+brazilianportuguese.FinishedLabel=a biblioteca cura (beta) está instalada. o que foi feito:%n- plugin cura | ferramentas no SketchUp, fontes, template CURA e cura upscaler%n- pasta de organização do cura em Downloads (criada só na primeira vez)%n%natualização automática: a biblioteca se atualiza sozinha quando você entra no Windows e uma vez por dia, com o SketchUp fechado. você não precisa rodar este instalador de novo.%n%npróximos passos: abra o SketchUp e confira o menu Extensões. pra ativar o cura upscaler no photoshop, siga o passo único da página do curso.%n%nachou algum problema? mande o log pro suporte.
 
 [Files]
 Source: "..\scripts\install.ps1"; DestDir: "{app}"; Flags: ignoreversion
@@ -250,7 +250,18 @@ begin
       WizardForm.FinishedLabel.Caption :=
         'a instalação encontrou um erro e pode estar incompleta.' + #13#10 + #13#10 +
         'consulte o log para detalhes; se precisar de ajuda, envie esse arquivo para o suporte.' + #13#10 + #13#10 +
-        'log: ' + LogPathCura;
-    { ResultCodeCura = 0: mantem o FinishedLabel padrao definido em [Messages] }
+        'log: ' + LogPathCura
+    else if (ResultCodeCura = 0) and FileExists(ExpandConstant('{localappdata}') + '\CURA-Biblioteca\updater.falhou') then
+      { O texto padrao do FinishedLabel promete "se atualiza sozinha". Neste
+        computador o agendamento nao pode ser criado (politica ou permissao do
+        Windows) e o install.ps1 deixou a marca updater.falhou: nao prometer. }
+      WizardForm.FinishedLabel.Caption :=
+        'a biblioteca cura (beta) está instalada. o que foi feito:' + #13#10 +
+        '- plugin cura | ferramentas no SketchUp, fontes, template CURA e cura upscaler' + #13#10 +
+        '- pasta de organização do cura em Downloads (criada só na primeira vez)' + #13#10 + #13#10 +
+        'atualização automática: não foi possível ativar neste computador (política ou permissão do Windows). pra receber versões novas, rode este instalador de novo quando o suporte avisar.' + #13#10 + #13#10 +
+        'próximos passos: abra o SketchUp e confira o menu Extensões. pra ativar o cura upscaler no photoshop, siga o passo único da página do curso.' + #13#10 + #13#10 +
+        'achou algum problema? mande o log pro suporte.';
+    { ResultCodeCura = 0 sem a marca: mantem o FinishedLabel padrao definido em [Messages] }
   end;
 end;
