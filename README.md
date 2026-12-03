@@ -4,6 +4,20 @@
 
 A biblioteca cura reúne os plugins, fontes e template do método cura para SketchUp. Este instalador baixa sempre a versão mais recente diretamente do GitHub — não é preciso reinstalar manualmente a cada atualização; basta rodar o instalador de novo quando quiser atualizar (ele conserta a instalação existente).
 
+## atualização 10.4.1: pasta de organização nos Downloads
+
+O instalador passa a criar a pasta de organização do cura, a mesma
+`00_ORGANIZAÇÃO PASTA` do pacote das aulas, dentro da pasta Downloads do
+aluno: `01_Recebidos`, `02_Referências`, `03_Desenvolvimento` (com 2D, 3D,
+croquis, diagramas, textos e imagens), `04_Apresentação` e `05_Entrega`.
+
+Ela é criada uma única vez. Se o aluno apagar ou renomear alguma pasta, as
+próximas atualizações não a recriam. O instalador só entra numa pasta
+Downloads que já existe, nunca sobrescreve nem apaga nada, e a pasta não entra
+na lista do `--uninstall`: os projetos do aluno ficam onde estão. No Windows
+ele acompanha a pasta Downloads mesmo quando ela foi movida para outro lugar,
+como o OneDrive. O plugin segue o Ferramentas 1.3.0, sem mudança.
+
 ## atualização 10.4.0: Ferramentas 1.3.0
 
 A Biblioteca distribui o CURA Ferramentas 1.3.0, assinado e protegido pelo
