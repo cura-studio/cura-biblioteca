@@ -968,11 +968,13 @@ function Remove-CuraTemplates {
 # Pasta de organização do cura: a mesma "00_ORGANIZAÇÃO PASTA" do pacote 8.0/9.0
 # das aulas (01_Recebidos ... 05_Entrega), criada dentro da pasta Downloads do
 # aluno. Regras que NÃO mudam sem pensar duas vezes:
-#   - TODA rodada do instalador (manual ou auto-update): se a pasta não existe
-#     mais, cria de novo. Se existe, não toca em nada (nem completa subpasta que
-#     o aluno tenha apagado). Decisão do João, 04/12/2026. Consequência assumida:
-#     quem apaga ou renomeia a pasta de propósito a vê voltar na próxima rodada,
-#     inclusive na do auto-update diário.
+#   - Quando roda: (a) rodada MANUAL do instalador, mesmo sem versão nova (ver o
+#     ramo no-op no fluxo principal); (b) atualização de verdade, inclusive a do
+#     auto-update quando sai versão nova. A rodada diária SEM versão nova sai antes,
+#     no no-op, e não mexe em nada. Se a pasta não existe mais, cria de novo; se
+#     existe, não toca em nada (nem completa subpasta que o aluno tenha apagado).
+#     Decisão do João, 04/12/2026. Consequência assumida: quem apaga ou renomeia a
+#     pasta de propósito a vê voltar na próxima rodada manual ou atualização.
 #   - nunca cria a pasta Downloads; só entra numa que já existe.
 #   - NÃO entra no snapshot: o -Uninstall remove tudo que está lá, e aqui moram
 #     os projetos do aluno.
@@ -1768,6 +1770,15 @@ try {
             if (-not $Quiet) {
                 Write-Host ""
                 Write-Host "biblioteca já está atualizada (v$($manifest.biblioteca_version)). nada a fazer."
+                # rodada manual: o aluno pediu, então a pasta de organização volta se não
+                # existir mais, mesmo sem versão nova. -Quiet (diária) segue sem tocar em nada.
+                try {
+                    $orgNoop = Install-CuraOrganizacao -DownloadsPath (Get-CuraDownloadsPath) -LogPath $LogPath
+                    if ($orgNoop.reason -eq 'criada') { Write-Host "pasta de organização criada em: $($orgNoop.root)" }
+                    elseif ($orgNoop.reason -eq 'existe') { Write-Host "pasta de organização já está em: $($orgNoop.root)" }
+                } catch {
+                    Write-CuraLog -LogPath $LogPath -Message "aviso: pasta de organização não criada: $($_.Exception.Message)"
+                }
                 Write-Host "log: $LogPath"
             }
             exit 0

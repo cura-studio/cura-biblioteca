@@ -135,6 +135,17 @@ try {
     Assert ($iT -gt 0 -and $iO -gt $iT) 'Install-CuraOrganizacao e chamada depois de Install-CuraTemplates'
     $block = $text.Substring($text.IndexOf('# >>> organizacao'), $text.IndexOf('# <<< organizacao') - $text.IndexOf('# >>> organizacao'))
     Assert ($block -notmatch 'Remove-Item|Remove-CuraExact|\$snapshot|Save-CuraSnapshot|MarkerPath|organizacao\.criada') 'bloco nao remove, nao registra no snapshot e nao usa marcador'
+
+    # 11) ramo "nada a fazer" (no-op): a rodada MANUAL sem versao nova tambem recria a pasta; a diaria
+    #     (-Quiet) nao mexe em nada. A pasta so pode aparecer dentro de "if (-not $Quiet)".
+    $iNoop = $text.IndexOf('Test-CuraUpToDate -Manifest $manifest -OldSnapshot')
+    Assert ($iNoop -gt 0) 'achou o ramo no-op do fluxo principal'
+    $iExit = $text.IndexOf('exit 0', $iNoop)
+    $noopBlock = $text.Substring($iNoop, $iExit - $iNoop)
+    $iQuiet = $noopBlock.IndexOf('if (-not $Quiet)')
+    $iOrg = $noopBlock.IndexOf('Install-CuraOrganizacao')
+    Assert ($iQuiet -ge 0) 'no-op tem o guard de rodada manual'
+    Assert ($iOrg -gt $iQuiet) 'no-op: a pasta so e criada dentro do guard de rodada manual (nunca na diaria)'
 }
 finally {
     Remove-Item -LiteralPath $script:fixture -Recurse -Force -ErrorAction SilentlyContinue

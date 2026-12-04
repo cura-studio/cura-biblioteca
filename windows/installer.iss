@@ -57,7 +57,7 @@ brazilianportuguese.FinishedHeadingLabel=tudo pronto!
 ; A linha do cura upscaler e a UNICA instrucao do passo F2 que sobrevive: o
 ; console do install.ps1 fecha junto com o processo e leva a dica embora. Sem
 ; ela, os 3 arquivos ficam na pasta compartilhada e ninguem liga o atalho.
-brazilianportuguese.FinishedLabel=a biblioteca cura (beta) está instalada. o que foi feito:%n- plugin cura | ferramentas no SketchUp, fontes, template CURA e cura upscaler%n- pasta de organização do cura em Downloads (criada só na primeira vez)%n%natualização automática: a biblioteca se atualiza sozinha quando você entra no Windows e uma vez por dia, com o SketchUp fechado. você não precisa rodar este instalador de novo.%n%npróximos passos: abra o SketchUp e confira o menu Extensões. pra ativar o cura upscaler no photoshop, siga o passo único da página do curso.%n%nachou algum problema? mande o log pro suporte.
+brazilianportuguese.FinishedLabel=a biblioteca cura (beta) está instalada. o que foi feito:%n- plugin cura | ferramentas no SketchUp, fontes, template CURA e cura upscaler%n- pasta de organização do cura em Downloads (criada de novo se não existir mais)%n%natualização automática: a biblioteca se atualiza sozinha quando você entra no Windows e uma vez por dia, com o SketchUp fechado. você não precisa rodar este instalador de novo.%n%npróximos passos: abra o SketchUp e confira o menu Extensões. pra ativar o cura upscaler no photoshop, siga o passo único da página do curso.%n%nachou algum problema? mande o log pro suporte.
 
 [Files]
 Source: "..\scripts\install.ps1"; DestDir: "{app}"; Flags: ignoreversion
@@ -258,7 +258,7 @@ begin
       WizardForm.FinishedLabel.Caption :=
         'a biblioteca cura (beta) está instalada. o que foi feito:' + #13#10 +
         '- plugin cura | ferramentas no SketchUp, fontes, template CURA e cura upscaler' + #13#10 +
-        '- pasta de organização do cura em Downloads (criada só na primeira vez)' + #13#10 + #13#10 +
+        '- pasta de organização do cura em Downloads (criada de novo se não existir mais)' + #13#10 + #13#10 +
         'atualização automática: não foi possível ativar neste computador (política ou permissão do Windows). pra receber versões novas, rode este instalador de novo quando o suporte avisar.' + #13#10 + #13#10 +
         'próximos passos: abra o SketchUp e confira o menu Extensões. pra ativar o cura upscaler no photoshop, siga o passo único da página do curso.' + #13#10 + #13#10 +
         'achou algum problema? mande o log pro suporte.';

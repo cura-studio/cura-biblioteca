@@ -1812,11 +1812,13 @@ print_success_summary() {
 # Pasta de organizacao do cura: a mesma "00_ORGANIZAÇÃO PASTA" do pacote 8.0/9.0
 # das aulas (01_Recebidos ... 05_Entrega), criada dentro da pasta Downloads do
 # aluno. Regras que NAO mudam sem pensar duas vezes:
-#   - TODA rodada do instalador (manual ou auto-update): se a pasta nao existe mais,
-#     cria de novo. Se existe, nao toca em nada (nem completa subpasta que o aluno
-#     tenha apagado). Decisao do Joao, 04/12/2026. Consequencia assumida: quem apaga
-#     ou renomeia a pasta de proposito a ve voltar na proxima rodada, inclusive na
-#     do auto-update diario.
+#   - Quando roda: (a) rodada MANUAL do instalador, mesmo sem versao nova (ver o ramo
+#     no-op em do_install); (b) atualizacao de verdade, inclusive a do auto-update
+#     quando sai versao nova. A rodada diaria SEM versao nova sai antes, no no-op, e
+#     nao mexe em nada. Se a pasta nao existe mais, cria de novo; se existe, nao toca
+#     em nada (nem completa subpasta que o aluno tenha apagado).
+#     Decisao do Joao, 04/12/2026. Consequencia assumida: quem apaga ou renomeia a
+#     pasta de proposito a ve voltar na proxima rodada manual ou atualizacao.
 #   - nunca cria a pasta Downloads; so entra numa que ja existe.
 #   - NAO entra no snapshot (ITEM_PATHS): o --uninstall remove tudo que esta la, e
 #     aqui moram os projetos do aluno.
@@ -2001,6 +2003,13 @@ do_install() {
         # silencioso em quiet; em modo normal, uma linha curta.
         if [ "$QUIET" != "1" ]; then
           say "biblioteca já está atualizada (v$BIBLIOTECA_VERSION). nada a fazer."
+          # rodada manual: o aluno pediu, entao a pasta de organizacao volta se nao
+          # existir mais, mesmo sem versao nova. quiet (diaria) segue sem tocar em nada.
+          install_organizacao || true
+          local org_item
+          for org_item in ${SUMMARY_ITEMS[@]+"${SUMMARY_ITEMS[@]}"}; do
+            say "$org_item"
+          done
         fi
         # self-cura (paridade com o install.ps1, que ja registra no ramo de
         # no-op): o no-op e o estado NORMAL do dia a dia. sem esta chamada o

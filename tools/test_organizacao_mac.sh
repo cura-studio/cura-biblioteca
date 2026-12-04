@@ -127,4 +127,21 @@ if sed -n '/^# >>> organizacao/,/^# <<< organizacao/p' "$REPO/scripts/install.sh
   fail "o bloco organizacao nao pode registrar item, remover nada nem usar marcador"
 fi
 
-echo "ok: organizacao (Mac) — 8 grupos de checagem; recria quando nao existe, manual e auto-update"
+# 9) ramo "nada a fazer" (no-op) do do_install: a rodada MANUAL sem versao nova tambem recria a pasta,
+#    e a rodada diaria (--quiet) NAO mexe em nada. A pasta so pode aparecer dentro do guard de modo interativo.
+SH="$REPO/scripts/install.sh"
+python3 - "$SH" <<'PY' || fail "no-op: a pasta precisa ficar dentro do guard de rodada manual (QUIET != 1)"
+import re, sys
+src = open(sys.argv[1], encoding="utf-8").read()
+i = src.index('log "no-op: biblioteca ja na versao')
+j = src.index("exit 0", i)
+block = src[i:j]
+guard = block.index('if [ "$QUIET" != "1" ]; then')
+assert "install_organizacao" in block, "no-op nao chama install_organizacao"
+assert block.index("install_organizacao") > guard, "install_organizacao fora do guard de modo interativo"
+assert "install_organizacao" not in block[:guard], "install_organizacao antes do guard"
+# o resumo do no-op imprime o item (criada ou ja esta em)
+assert "SUMMARY_ITEMS" in block[guard:], "no-op nao mostra o resultado da pasta"
+PY
+
+echo "ok: organizacao (Mac) — 9 grupos de checagem; recria quando nao existe, na rodada manual e na atualizacao; nunca na diaria sem versao nova"
