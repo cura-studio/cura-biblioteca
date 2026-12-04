@@ -131,8 +131,12 @@ try {
     # 10) o fluxo principal chama depois dos templates e o bloco nunca registra, remove nem usa marcador
     $text = Get-Content -LiteralPath $source -Raw -Encoding UTF8
     $iT = $text.IndexOf('$templateResult = Install-CuraTemplates')
-    $iO = $text.IndexOf('Install-CuraOrganizacao -DownloadsPath (Get-CuraDownloadsPath)')
+    # ha DUAS chamadas: no ramo no-op (rodada manual, antes dos templates no arquivo) e no fluxo de
+    # instalacao completa. A do fluxo completo e a que vem DEPOIS de Install-CuraTemplates.
+    $iO = $text.IndexOf('Install-CuraOrganizacao -DownloadsPath (Get-CuraDownloadsPath)', $iT)
     Assert ($iT -gt 0 -and $iO -gt $iT) 'Install-CuraOrganizacao e chamada depois de Install-CuraTemplates'
+    $first = $text.IndexOf('Install-CuraOrganizacao -DownloadsPath (Get-CuraDownloadsPath)')
+    Assert ($first -ge 0 -and $first -lt $iT) 'tambem existe a chamada do ramo no-op, antes dos templates'
     $block = $text.Substring($text.IndexOf('# >>> organizacao'), $text.IndexOf('# <<< organizacao') - $text.IndexOf('# >>> organizacao'))
     Assert ($block -notmatch 'Remove-Item|Remove-CuraExact|\$snapshot|Save-CuraSnapshot|MarkerPath|organizacao\.criada') 'bloco nao remove, nao registra no snapshot e nao usa marcador'
 
