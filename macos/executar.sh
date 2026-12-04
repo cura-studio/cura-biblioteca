@@ -40,6 +40,13 @@ else
   printf '%s\n' embutido > origem
 fi
 
+# registra no log do aluno de onde veio o install.sh: queda silenciosa pra
+# copia embutida (ex. alguem mudou a linha "# scripts/install.sh" do cabecalho,
+# que e a marca conferida acima) fica visivel pro suporte.
+estado="$HOME/Library/Application Support/CURA-Biblioteca"
+mkdir -p "$estado" 2>/dev/null \
+  && printf '[%s] app do DMG: install.sh %s\n' "$(date -u +%Y-%m-%dT%H:%M:%SZ)" "$(cat origem)" >> "$estado/install.log" 2>/dev/null
+
 # sem terminal: stdin fechado e sem /dev/tty. o install.sh trata isso como
 # execucao sem terminal (o mesmo caminho do auto-update diario). o app ja
 # esperou o SketchUp fechar antes de chegar aqui.

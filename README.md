@@ -253,6 +253,7 @@ Três coisas para saber antes de puxar o freio:
 | `macos/executar.sh` | baixa e roda o `install.sh`; escreve progresso, título e mensagem pro app |
 | `macos/build-dmg.sh` | monta, assina, notariza e grampeia app e DMG — roda **no Mac** |
 | `macos/icone-1024.png` | ícone do app (o `.icns` é gerado no build) |
+| `tools/test_app_mac.sh` | testa o `executar.sh` sem rede (roda no Linux também) |
 
 Gerar (no Mac, da raiz do repositório): `./macos/build-dmg.sh` → `macos/dist/BibliotecaCURA.dmg`. Precisa, uma vez por Mac, do certificado **Developer ID Application** do time no chaveiro (`security find-identity -v -p codesigning`) e do perfil de notarização `cura-notary` (`xcrun notarytool store-credentials cura-notary --apple-id <e-mail> --team-id <TEAM>`). O script para no primeiro passo que falhar e mostra o log da Apple se a notarização for recusada.
 
@@ -264,5 +265,5 @@ Para mudar o ícone e as imagens do assistente de instalação, edite o logotipo
 
 ## roadmap
 
-- **Assinatura de código**: no Mac, o DMG já sai assinado e notarizado (seção "instalador mac (DMG)"); no Windows os slots existem no instalador, falta o certificado.
+- **Assinatura de código**: no Mac, o `macos/build-dmg.sh` assina e notariza o DMG (seção "instalador mac (DMG)"); no Windows os slots existem no instalador, falta o certificado.
 - **Plugin por assinatura**: os dois instaladores já honram uma `url` absoluta em `plugins[]` — trocar esse campo por um endpoint autenticado restringe o download a quem tem assinatura ativa, sem mudar o instalador. O mesmo campo em `fonts` é reservado: está no schema, mas ainda não é lido por nenhum dos dois.
