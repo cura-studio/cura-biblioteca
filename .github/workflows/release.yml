@@ -173,7 +173,7 @@ jobs:
       - name: publica release
         uses: softprops/action-gh-release@v2
         with:
-          # os 9 assets sao todos obrigatorios: faltar um publica release verde
+          # os 10 assets sao todos obrigatorios: faltar um publica release verde
           # e quebrada — sem fonts.zip todo instalador loga erro, grava a
           # biblioteca_version ANTIGA no snapshot e re-tenta todo dia; sem
           # install.sh a linha do Terminal do mac vira 404.
@@ -186,6 +186,12 @@ jobs:
           #     e o link de resgate manual da pagina do curso, pro aluno que so
           #     quer o .jsx solto. Entra aqui pra existir uma URL estavel
           #     (/releases/latest/download/CuraUpscaler.jsx) por release.
+          #   - macos/BibliotecaCURA.dmg: instalador Mac assinado e notarizado.
+          #     NAO e gerado aqui (assinar exige o chaveiro do Mac do
+          #     Guilherme): sai do macos/build-dmg.sh e e versionado. Entra em
+          #     toda release pra /releases/latest/download/BibliotecaCURA.dmg
+          #     nunca virar 404. O app baixa o install.sh da release latest, entao
+          #     o mesmo DMG serve release apos release.
           fail_on_unmatched_files: true
           # tags com sufixo (ex: v9.1.0-rc1, v9.1.0-beta) viram prerelease e
           # nunca /releases/latest/download - só release cheia (vX.Y.Z) vira
@@ -201,3 +207,4 @@ jobs:
             manifest.json
             scripts/install.sh
             scripts/install.ps1
+            macos/BibliotecaCURA.dmg
