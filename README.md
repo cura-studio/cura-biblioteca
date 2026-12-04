@@ -124,13 +124,19 @@ não foram convertidas nem validadas para V-Ray 7.
 
 ### mac
 
-Abra o Terminal e cole a linha abaixo:
+1. Baixe o instalador mais recente ([`BibliotecaCURA.dmg`](https://github.com/cura-studio/cura-biblioteca/releases/latest/download/BibliotecaCURA.dmg)).
+2. Abra o arquivo baixado e dê dois cliques em **Instalar Biblioteca CURA**.
+3. O macOS avisa que o app foi baixado da internet: clique em **Abrir**. O instalador é assinado e verificado pela Apple.
+4. Se o SketchUp estiver aberto, feche-o quando o instalador pedir. Se o macOS pedir acesso à pasta Downloads, permita: é onde fica a pasta de organização do cura.
+5. Ao final, abra o SketchUp e confira o menu **Extensões** para ver o `cura | ferramentas` instalado.
+
+Também dá pra instalar pelo Terminal, colando a linha abaixo:
 
 ```
 /bin/bash -c "$(curl -fsSL https://github.com/cura-studio/cura-biblioteca/releases/latest/download/install.sh)"
 ```
 
-O script baixa o manifest mais recente e instala os plugins e fontes em todas as versões do SketchUp encontradas no seu Mac.
+Os dois caminhos baixam o manifest mais recente e instalam os plugins e fontes em todas as versões do SketchUp encontradas no seu Mac.
 
 ## instalações pela Extension Warehouse
 
@@ -255,7 +261,7 @@ Três coisas para saber antes de puxar o freio:
 | `macos/icone-1024.png` | ícone do app (o `.icns` é gerado no build) |
 | `tools/test_app_mac.sh` | testa o `executar.sh` sem rede (roda no Linux também) |
 
-Gerar (no Mac, da raiz do repositório): `./macos/build-dmg.sh` → `macos/dist/BibliotecaCURA.dmg`. Precisa, uma vez por Mac, do certificado **Developer ID Application** do time no chaveiro (`security find-identity -v -p codesigning`) e do perfil de notarização `cura-notary` (`xcrun notarytool store-credentials cura-notary --apple-id <e-mail> --team-id <TEAM>`). O script para no primeiro passo que falhar e mostra o log da Apple se a notarização for recusada.
+Gerar (no Mac, da raiz do repositório): `./macos/build-dmg.sh` → `macos/dist/BibliotecaCURA.dmg`; depois copie para `macos/BibliotecaCURA.dmg` e versione — é esse arquivo que o `release.yml` anexa em toda release (`fail_on_unmatched_files`). Precisa, uma vez por Mac, do certificado **Developer ID Application** do time no chaveiro (`security find-identity -v -p codesigning`) e do perfil de notarização `cura-notary` (`xcrun notarytool store-credentials cura-notary --apple-id <e-mail> --team-id <TEAM>`). O script para no primeiro passo que falhar e mostra o log da Apple se a notarização for recusada.
 
 Como o app baixa o `install.sh` de cada release, o DMG só precisa ser refeito quando algo em `macos/` mudar. Teste de verdade: baixar o DMG pelo navegador e abrir (arquivo gerado no próprio Mac não tem quarentena e não passa pelo Gatekeeper).
 
