@@ -1,5 +1,7 @@
 #!/bin/bash
 # Pasta de organizacao do cura nos Downloads (install.sh, bloco "organizacao").
+# Regra (Joao, 04/12/2026): TODA rodada do instalador, manual ou auto-update, cria a
+# pasta de novo se ela nao existir mais; se existe, nao toca em nada.
 # Roda a funcao real num perfil de teste proprio; nunca toca o HOME nem o
 # Downloads de verdade. Compativel com bash 3.2 (o do macOS).
 set -Eeuo pipefail
@@ -35,11 +37,12 @@ EXPECTED=(
 )
 
 # roda install_organizacao com DOWNLOADS_DIR dado, num subshell isolado
-run_org() { # $1=downloads $2=case_root ; devolve rc na saida e escreve $2/run.log
-  local downloads="$1" case_root="$2"
+run_org() { # $1=downloads $2=case_root [$3=1 para rodada do auto-update (--quiet)]
+  local downloads="$1" case_root="$2" quiet="${3:-0}"
+  rm -f "$case_root/summary.txt"
   (
     set -Eeuo pipefail
-    CURA_STATE_DIR="$case_root/state"; LOG_PATH="$case_root/run.log"; DOWNLOADS_DIR="$downloads"
+    CURA_STATE_DIR="$case_root/state"; LOG_PATH="$case_root/run.log"; DOWNLOADS_DIR="$downloads"; QUIET="$quiet"
     mkdir -p "$CURA_STATE_DIR"
     ITEM_LABELS=(); ITEM_PATHS=()
     log() { printf '%s\n' "$*" >> "$LOG_PATH"; }
@@ -48,7 +51,6 @@ run_org() { # $1=downloads $2=case_root ; devolve rc na saida e escreve $2/run.l
     SUMMARY_ITEMS=()
     summary_add() { SUMMARY_ITEMS+=("$1"); }
     source "$ROOT/organizacao.sh"
-    install_organizacao_ran=1
     install_organizacao
     [ "${#ITEM_PATHS[@]}" -eq 0 ] || { echo "snapshot recebeu item" >&2; exit 9; }
     if [ "${#SUMMARY_ITEMS[@]}" -gt 0 ]; then printf '%s\n' "${SUMMARY_ITEMS[@]}" > "$case_root/summary.txt"; fi
@@ -62,62 +64,67 @@ assert_tree() { # $1=raiz
   local n; n="$(find "$1" -type d | wc -l | tr -d ' ')"
   [ "$n" -eq $(( ${#EXPECTED[@]} + 1 )) ] || fail "pastas a mais ou a menos: $n (esperado $(( ${#EXPECTED[@]} + 1 )))"
 }
+says() { grep -qxF -- "$1" "$2/summary.txt" || fail "resumo sem a linha: $1"; }
 
-# 1) instalacao nova: arvore completa, marcador, nada no snapshot, nome exato
+# 1) instalacao nova: arvore completa, nome exato, nada no snapshot, aluno avisado
 C="$ROOT/c1"; mkdir -p "$C/Downloads"
 run_org "$C/Downloads" "$C"
 assert_tree "$C/Downloads/$NAME"
-[ -f "$C/state/organizacao.criada" ] || fail "marcador nao gravado"
-grep -q "^pasta de organização criada em: $C/Downloads/$NAME\$" "$C/summary.txt" || fail "o resumo nao recebeu o item da pasta criada"
-# o nome em disco bate byte a byte com o do pacote 8.0/9.0 (normalizacao incluida)
+says "pasta de organização criada em: $C/Downloads/$NAME" "$C"
 ls "$C/Downloads" | grep -qx "$NAME" || fail "nome da raiz diferente do esperado"
+[ ! -e "$C/state/organizacao.criada" ] || fail "nao deve mais existir marcador de 'uma vez so'"
 
-# 2) segunda rodada: nao recria o que o aluno apagou
+# 2) rodada com a pasta no lugar: nao toca em nada (nem completa subpasta apagada), mas diz onde esta
 rm -rf "$C/Downloads/$NAME/02_Referências"
+printf 'projeto' > "$C/Downloads/$NAME/01_Recebidos/trabalho.txt"
 run_org "$C/Downloads" "$C"
-[ ! -e "$C/Downloads/$NAME/02_Referências" ] || fail "recriou pasta que o aluno apagou"
-grep -q "já criada em rodada anterior" "$C/run.log" || fail "nao registrou o pulo"
+[ ! -e "$C/Downloads/$NAME/02_Referências" ] || fail "recriou subpasta apagada (a raiz estava no lugar)"
+[ "$(cat "$C/Downloads/$NAME/01_Recebidos/trabalho.txt")" = "projeto" ] || fail "arquivo do aluno alterado"
+says "pasta de organização já está em: $C/Downloads/$NAME" "$C"
+if grep -q "criada em" "$C/summary.txt"; then fail "disse que criou uma pasta que ja existia"; fi
 
-# 3) conteudo do aluno nunca e tocado (mesmo sem marcador, com a raiz ja existente)
-C="$ROOT/c3"; mkdir -p "$C/Downloads/$NAME/01_Recebidos"
-printf 'projeto do aluno' > "$C/Downloads/$NAME/01_Recebidos/trabalho.txt"
+# 3) o caso do Gui: apagou a pasta inteira e reinstalou -> a pasta VOLTA, completa
+rm -rf "$C/Downloads/$NAME"
 run_org "$C/Downloads" "$C"
-[ "$(cat "$C/Downloads/$NAME/01_Recebidos/trabalho.txt")" = "projeto do aluno" ] || fail "arquivo do aluno alterado"
-assert_tree_count="$(find "$C/Downloads/$NAME" -type d | wc -l | tr -d ' ')"
-[ "$assert_tree_count" -eq $(( ${#EXPECTED[@]} + 1 )) ] || fail "completar pasta existente falhou"
+assert_tree "$C/Downloads/$NAME"
+says "pasta de organização criada em: $C/Downloads/$NAME" "$C"
 
-# 4) sem Downloads: nao cria Downloads, nao grava marcador, nao falha
-C="$ROOT/c4"; mkdir -p "$C"
+# 4) o auto-update (--quiet) tambem recria: "toda vez que rodar"
+rm -rf "$C/Downloads/$NAME"
+run_org "$C/Downloads" "$C" 1
+assert_tree "$C/Downloads/$NAME"
+rm -rf "$C/Downloads/$NAME/05_Entrega"
+run_org "$C/Downloads" "$C" 1
+[ ! -e "$C/Downloads/$NAME/05_Entrega" ] || fail "o auto-update nao pode completar subpasta de uma raiz que existe"
+
+# 5) sem Downloads: nao cria Downloads, nao falha
+C="$ROOT/c5"; mkdir -p "$C"
 run_org "$C/Downloads-que-nao-existe" "$C"
 [ ! -e "$C/Downloads-que-nao-existe" ] || fail "criou a pasta Downloads"
-[ ! -e "$C/state/organizacao.criada" ] || fail "gravou marcador sem criar nada"
+[ ! -e "$C/summary.txt" ] || fail "resumo falou de uma pasta que nao foi criada"
 grep -q "Downloads não encontrada" "$C/run.log" || fail "nao avisou no log"
+run_org "" "$C"   # DOWNLOADS_DIR vazio (harness sem a variavel): pula em silencio
+[ ! -e "$C/summary.txt" ] || fail "criou com DOWNLOADS_DIR vazio"
 
-# 5) DOWNLOADS_DIR vazio (harness sem a variavel): pula em silencio
-C="$ROOT/c5"; mkdir -p "$C"
-run_org "" "$C"
-[ ! -e "$C/state/organizacao.criada" ] || fail "criou com DOWNLOADS_DIR vazio"
-
-# 6) usuario com acento e espaco no caminho (o caso do aluno com "Rogério" no perfil)
+# 6) usuario com acento e espaco no caminho (o aluno com "Rogério" no perfil)
 C="$ROOT/c6/Rogério Filho"; mkdir -p "$C/Downloads"
 run_org "$C/Downloads" "$C"
 assert_tree "$C/Downloads/$NAME"
 
-# 7) sem permissao: nao quebra a instalacao, nao grava marcador, tenta de novo depois
+# 7) sem permissao: nao quebra a instalacao e tenta de novo na proxima rodada
 C="$ROOT/c7"; mkdir -p "$C/Downloads"; chmod 555 "$C/Downloads"
 run_org "$C/Downloads" "$C" || fail "falha de permissao derrubou a funcao"
-[ ! -e "$C/state/organizacao.criada" ] || fail "gravou marcador apesar da falha"
+[ ! -e "$C/summary.txt" ] || fail "avisou sucesso apesar da falha"
 grep -q "incompleta\|não consegui criar" "$C/run.log" || fail "falha nao foi registrada"
 chmod 755 "$C/Downloads"
 run_org "$C/Downloads" "$C"
 assert_tree "$C/Downloads/$NAME"
 
-# 8) a chamada em do_install existe, depois dos templates, e nao derruba a instalacao
-awk '/^install_templates$/ {t=NR} /^  install_templates$/ {t=NR} /install_organizacao \|\| true/ {o=NR} END {exit !(t && o && o > t)}' "$REPO/scripts/install.sh" \
+# 8) fiacao e seguranca estatica
+awk '/^  install_templates$/ {t=NR} /install_organizacao \|\| true/ {o=NR} END {exit !(t && o && o > t)}' "$REPO/scripts/install.sh" \
   || fail "install_organizacao || true ausente ou antes de install_templates"
-# e o bloco nunca registra no snapshot nem remove nada
-if sed -n '/^# >>> organizacao/,/^# <<< organizacao/p' "$REPO/scripts/install.sh" | grep -nE 'ITEM_(PATHS|LABELS)\+=|rm -|rmdir'; then
-  fail "o bloco organizacao nao pode registrar item nem remover nada"
+if sed -n '/^# >>> organizacao/,/^# <<< organizacao/p' "$REPO/scripts/install.sh" | grep -nE 'ITEM_(PATHS|LABELS)\+=|rm -|rmdir|organizacao\.criada'; then
+  fail "o bloco organizacao nao pode registrar item, remover nada nem usar marcador"
 fi
 
-echo "ok: organizacao (Mac) — 8 grupos de checagem"
+echo "ok: organizacao (Mac) — 8 grupos de checagem; recria quando nao existe, manual e auto-update"

@@ -968,15 +968,17 @@ function Remove-CuraTemplates {
 # Pasta de organização do cura: a mesma "00_ORGANIZAÇÃO PASTA" do pacote 8.0/9.0
 # das aulas (01_Recebidos ... 05_Entrega), criada dentro da pasta Downloads do
 # aluno. Regras que NÃO mudam sem pensar duas vezes:
-#   - UMA vez só. O marcador fica no estado do instalador; o auto-update (logon +
-#     diário) roda este mesmo script e não pode recriar o que o aluno apagou ou
-#     renomeou de propósito.
+#   - TODA rodada do instalador (manual ou auto-update): se a pasta não existe
+#     mais, cria de novo. Se existe, não toca em nada (nem completa subpasta que
+#     o aluno tenha apagado). Decisão do João, 04/12/2026. Consequência assumida:
+#     quem apaga ou renomeia a pasta de propósito a vê voltar na próxima rodada,
+#     inclusive na do auto-update diário.
 #   - nunca cria a pasta Downloads; só entra numa que já existe.
 #   - NÃO entra no snapshot: o -Uninstall remove tudo que está lá, e aqui moram
 #     os projetos do aluno.
-#   - CreateDirectory nunca sobrescreve nem apaga: pasta que já existe fica como está.
-#   - falhar aqui nunca derruba a instalação (só loga). Sem marcador, tenta de
-#     novo na próxima rodada.
+#   - CreateDirectory nunca sobrescreve nem apaga.
+#   - falhar aqui nunca derruba a instalação (só loga e tenta de novo na próxima).
+#   - o resumo final SEMPRE diz o que houve (criada agora ou já está no lugar).
 # Separador "/" de propósito: o .NET normaliza no Windows e o teste roda em
 # qualquer host.
 function Get-CuraOrganizacaoTree {
@@ -1026,21 +1028,21 @@ function Get-CuraDownloadsPath {
 function Install-CuraOrganizacao {
     param(
         [string]$DownloadsPath,
-        [Parameter(Mandatory = $true)][string]$MarkerPath,
         [Parameter(Mandatory = $true)][string]$LogPath
     )
     $result = [PSCustomObject]@{ created = $false; reason = ''; root = '' }
-    if (Test-Path -LiteralPath $MarkerPath) {
-        $result.reason = 'marcador'
-        Write-CuraLog -LogPath $LogPath -Message 'organização: já criada em rodada anterior; não recriada.'
-        return $result
-    }
     if ([string]::IsNullOrWhiteSpace($DownloadsPath) -or -not (Test-Path -LiteralPath $DownloadsPath -PathType Container)) {
         $result.reason = 'sem-downloads'
         Write-CuraLog -LogPath $LogPath -Message "aviso: pasta Downloads não encontrada ($DownloadsPath); pasta de organização não criada."
         return $result
     }
     $root = Join-Path $DownloadsPath '00_ORGANIZAÇÃO PASTA'
+    if (Test-Path -LiteralPath $root -PathType Container) {
+        $result.reason = 'existe'
+        $result.root = $root
+        Add-CuraLogFileOnly -LogPath $LogPath -Message "organização: já está em $root"
+        return $result
+    }
     $falhou = $false
     foreach ($rel in (Get-CuraOrganizacaoTree)) {
         try {
@@ -1055,22 +1057,22 @@ function Install-CuraOrganizacao {
         Write-CuraLog -LogPath $LogPath -Message "pasta de organização incompleta em $root (sem permissão em Downloads?) - o resto da biblioteca seguiu normal. log: $LogPath."
         return $result
     }
-    try {
-        $stamp = (Get-Date).ToUniversalTime().ToString('yyyy-MM-ddTHH:mm:ssZ')
-        [System.IO.File]::WriteAllText($MarkerPath, "$stamp`r`n$root`r`n", (New-Object System.Text.UTF8Encoding($false)))
-    } catch {
-        Write-CuraLog -LogPath $LogPath -Message "aviso: não consegui gravar o marcador $MarkerPath; a pasta existe, mas pode ser conferida de novo na próxima rodada."
-    }
     $result.created = $true
     $result.reason = 'criada'
     $result.root = $root
     # só no arquivo de log: o aviso ao aluno vem no resumo final (Write-CuraSuccessSummary)
+    Add-CuraLogFileOnly -LogPath $LogPath -Message "organização: criada em $root"
+    return $result
+}
+
+# Linha de log sem eco no console (o resumo final é quem fala com o aluno).
+function Add-CuraLogFileOnly {
+    param([string]$LogPath, [string]$Message)
     try {
-        Add-Content -LiteralPath $LogPath -Value ("[{0}] organização: criada em {1}" -f (Get-Date -Format 'yyyy-MM-dd HH:mm:ss'), $root) -Encoding UTF8
+        Add-Content -LiteralPath $LogPath -Value ("[{0}] {1}" -f (Get-Date -Format 'yyyy-MM-dd HH:mm:ss'), $Message) -Encoding UTF8
     } catch {
         # se o log não puder ser escrito, não trava o fluxo
     }
-    return $result
 }
 # <<< organizacao
 
@@ -1086,6 +1088,7 @@ function Write-CuraSuccessSummary {
         [int]$FontsCount,
         [int]$TemplateCount,
         [string]$OrganizacaoRoot,
+        [string]$OrganizacaoStatus = 'criada',
         [int]$PhotoshopCount,
         [string]$PhotoshopDir,
         [switch]$UpdaterFailed,
@@ -1106,7 +1109,11 @@ function Write-CuraSuccessSummary {
         Write-Host "    - template CURA instalado em $TemplateCount versões do SketchUp (seu modelo padrão não foi alterado)"
     }
     if (-not [string]::IsNullOrWhiteSpace($OrganizacaoRoot)) {
-        Write-Host "    - pasta de organização criada em: $OrganizacaoRoot"
+        if ($OrganizacaoStatus -eq 'existe') {
+            Write-Host "    - pasta de organização já está em: $OrganizacaoRoot"
+        } else {
+            Write-Host "    - pasta de organização criada em: $OrganizacaoRoot"
+        }
     }
     if ($FontsCount -eq 1) {
         Write-Host "    - 1 fonte instalada"
@@ -2193,12 +2200,16 @@ public static extern IntPtr SendMessageTimeout(IntPtr hWnd, uint msg, IntPtr wPa
         $templateResult = Install-CuraTemplates -Manifest $manifest -OldSnapshot $oldSnapshot -DetectedVersions $allVersions -BaseUrl $BaseUrl -TempDir $TempDir -LogPath $LogPath -Quiet:$Quiet
         if (-not $templateResult.success) { $hadErrors = $true }
 
-        # Pasta de organização nos Downloads (uma vez; fora do snapshot e nunca
-        # derruba a instalação - ver Install-CuraOrganizacao).
+        # Pasta de organização nos Downloads (recriada em toda rodada se não existir;
+        # fora do snapshot e nunca derruba a instalação - ver Install-CuraOrganizacao).
         $organizacaoRoot = ''
+        $organizacaoStatus = 'criada'
         try {
-            $orgResult = Install-CuraOrganizacao -DownloadsPath (Get-CuraDownloadsPath) -MarkerPath (Join-Path $AppDataDir 'organizacao.criada') -LogPath $LogPath
-            if ($orgResult.created) { $organizacaoRoot = $orgResult.root }
+            $orgResult = Install-CuraOrganizacao -DownloadsPath (Get-CuraDownloadsPath) -LogPath $LogPath
+            if ($orgResult.reason -eq 'criada' -or $orgResult.reason -eq 'existe') {
+                $organizacaoRoot = $orgResult.root
+                $organizacaoStatus = $orgResult.reason
+            }
         } catch {
             Write-CuraLog -LogPath $LogPath -Message "aviso: pasta de organização não criada: $($_.Exception.Message)"
         }
@@ -2313,7 +2324,7 @@ public static extern IntPtr SendMessageTimeout(IntPtr hWnd, uint msg, IntPtr wPa
         if ($mantidosAbaixoDoMinimo.Count -gt 0) {
             $belowNote = "o cura | ferramentas continua instalado no seu SketchUp $($mantidosAbaixoDoMinimo -join ', '), mas não recebe mais atualização - a partir desta versão pedimos o $($manifest.min_sketchup). pra tirar, use o desinstalador."
         }
-        Write-CuraSuccessSummary -PluginSummary ($pluginSummaryParts -join ', ') -VersionsList $versionsList -FontsCount $installedFonts.Count -TemplateCount @($templateResult.receipts).Count -OrganizacaoRoot $organizacaoRoot -PhotoshopCount $installedPhotoshop.Count -PhotoshopDir $script:PhotoshopDir -UpdaterFailed:([bool]$script:UpdaterFailed) -BelowMinNote $belowNote -LogPath $LogPath
+        Write-CuraSuccessSummary -PluginSummary ($pluginSummaryParts -join ', ') -VersionsList $versionsList -FontsCount $installedFonts.Count -TemplateCount @($templateResult.receipts).Count -OrganizacaoRoot $organizacaoRoot -OrganizacaoStatus $organizacaoStatus -PhotoshopCount $installedPhotoshop.Count -PhotoshopDir $script:PhotoshopDir -UpdaterFailed:([bool]$script:UpdaterFailed) -BelowMinNote $belowNote -LogPath $LogPath
         exit 0
     } finally {
         # Directory.Delete (.NET) em vez de Remove-Item -Recurse: a pasta de

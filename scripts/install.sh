@@ -1812,15 +1812,17 @@ print_success_summary() {
 # Pasta de organizacao do cura: a mesma "00_ORGANIZAÇÃO PASTA" do pacote 8.0/9.0
 # das aulas (01_Recebidos ... 05_Entrega), criada dentro da pasta Downloads do
 # aluno. Regras que NAO mudam sem pensar duas vezes:
-#   - UMA vez so. O marcador fica no estado do instalador; o auto-update (login +
-#     diaria) roda este mesmo script e nao pode recriar o que o aluno apagou ou
-#     renomeou de proposito.
+#   - TODA rodada do instalador (manual ou auto-update): se a pasta nao existe mais,
+#     cria de novo. Se existe, nao toca em nada (nem completa subpasta que o aluno
+#     tenha apagado). Decisao do Joao, 04/12/2026. Consequencia assumida: quem apaga
+#     ou renomeia a pasta de proposito a ve voltar na proxima rodada, inclusive na
+#     do auto-update diario.
 #   - nunca cria a pasta Downloads; so entra numa que ja existe.
 #   - NAO entra no snapshot (ITEM_PATHS): o --uninstall remove tudo que esta la, e
 #     aqui moram os projetos do aluno.
-#   - mkdir -p nunca sobrescreve nem apaga: pasta que ja existe fica como esta.
-#   - falhar aqui nunca derruba a instalacao (so loga). Sem marcador, tenta de
-#     novo na proxima rodada.
+#   - mkdir -p nunca sobrescreve nem apaga.
+#   - falhar aqui nunca derruba a instalacao (so loga e tenta de novo na proxima).
+#   - o resumo final SEMPRE diz o que houve (criada agora ou ja esta no lugar).
 ORGANIZACAO_ROOT_NAME="00_ORGANIZAÇÃO PASTA"
 ORGANIZACAO_TREE=(
   "01_Recebidos"
@@ -1840,17 +1842,17 @@ ORGANIZACAO_TREE=(
 )
 
 install_organizacao() {
-  local marker="$CURA_STATE_DIR/organizacao.criada"
   local downloads="${DOWNLOADS_DIR:-}"
-  if [ -e "$marker" ]; then
-    log "organização: já criada em rodada anterior; não recriada."
-    return 0
-  fi
   if [ -z "$downloads" ] || [ ! -d "$downloads" ]; then
     log "aviso: pasta Downloads não encontrada (${downloads:-vazio}); pasta de organização não criada."
     return 0
   fi
   local root="$downloads/$ORGANIZACAO_ROOT_NAME" rel falhou=0
+  if [ -d "$root" ]; then
+    log "organização: já está em $root"
+    summary_add "pasta de organização já está em: $root"
+    return 0
+  fi
   for rel in "${ORGANIZACAO_TREE[@]}"; do
     if ! mkdir -p "$root/$rel" 2>/dev/null; then
       falhou=1
@@ -1860,11 +1862,6 @@ install_organizacao() {
   if [ "$falhou" = "1" ]; then
     warn "pasta de organização incompleta em $root (sem permissão em Downloads?) — o resto da biblioteca seguiu normal. log: $LOG_PATH."
     return 0
-  fi
-  if printf '%s\n%s\n' "$(date -u +"%Y-%m-%dT%H:%M:%SZ")" "$root" > "$marker" 2>/dev/null; then
-    :
-  else
-    log "aviso: não consegui gravar o marcador $marker; a pasta existe, mas pode ser conferida de novo na próxima rodada."
   fi
   log "organização: criada em $root"
   summary_add "pasta de organização criada em: $root"

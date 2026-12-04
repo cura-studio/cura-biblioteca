@@ -96,6 +96,11 @@ try {
     Hasnt 'abra o SketchUp e confira' 'nao manda abrir o menu'
     Has ('nenhum: est' + $aa + ' tudo certo') 'sem proximos passos'
 
+    # 5b) pasta de organizacao que ja estava no lugar (reinstalacao): diz "ja esta em", nao "criada"
+    Invoke-Summary @{ PluginSummary = 'cura | ferramentas v1.3.0'; VersionsList = '2026'; FontsCount = 0; TemplateCount = 0; OrganizacaoRoot = $root; OrganizacaoStatus = 'existe'; PhotoshopCount = 0; PhotoshopDir = $ps; BelowMinNote = ''; LogPath = $log }
+    Has ('- pasta de organiza' + $c + $a + 'o j' + $aa + ' est' + $aa + ' em: ' + $root) 'pasta que ja existia'
+    Hasnt 'criada em:' 'nao diz que criou'
+
     # 6) sem emoji
     $text = $script:Out -join "`n"
     Assert (-not ($text -match '[\uD83C-\uD83E][\uDC00-\uDFFF]')) 'sem emoji no resumo'
