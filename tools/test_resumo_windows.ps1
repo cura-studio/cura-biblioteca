@@ -13,10 +13,12 @@ if ($parseErrors.Count) { throw ($parseErrors | Out-String) }
 foreach ($fn in $ast.FindAll({ param($node) $node -is [System.Management.Automation.Language.FunctionDefinitionAst] }, $true)) {
     . ([scriptblock]::Create($fn.Extent.Text))
 }
-# Coletor: o resumo so imprime, entao basta capturar o que iria pro console.
-function Write-Host {
-    param([Parameter(ValueFromRemainingArguments = $true)]$Object, $ForegroundColor, [switch]$NoNewline)
-    $script:Out += (($Object | ForEach-Object { [string]$_ }) -join ' ')
+# Coletor: o resumo so imprime. No PowerShell 5.1 o Write-Host vai para o fluxo de
+# informacao (6), entao 6>&1 devolve cada linha como objeto, sem trocar o cmdlet.
+function Invoke-Summary {
+    param([hashtable]$Params)
+    $records = & { Write-CuraSuccessSummary @Params } 6>&1
+    $script:Out = @($records | ForEach-Object { [string]$_ })
 }
 function Assert($Condition, $Label) {
     if (-not $Condition) { throw "FAIL: $Label`n$($script:Out -join [Environment]::NewLine)" }
@@ -47,7 +49,7 @@ try {
 
     # 1) instalacao completa
     Reset-Out
-    Write-CuraSuccessSummary -PluginSummary 'cura | ferramentas v1.3.0' -VersionsList '2025, 2026' -FontsCount 17 -TemplateCount 2 -OrganizacaoRoot $root -PhotoshopCount 3 -PhotoshopDir $ps -BelowMinNote '' -LogPath $log
+    Invoke-Summary @{ PluginSummary = 'cura | ferramentas v1.3.0'; VersionsList = '2025, 2026'; FontsCount = 17; TemplateCount = 2; OrganizacaoRoot = $root; PhotoshopCount = 3; PhotoshopDir = $ps; BelowMinNote = ''; LogPath = $log }
     Has ('tudo pronto! a biblioteca cura est' + $aa + ' instalada') 'titulo'
     Has '- plugin cura | ferramentas v1.3.0 instalado no SketchUp 2025, 2026' 'plugin e versoes'
     Has ('- template CURA instalado em 2 vers' + $o + 'es do SketchUp') 'template em varias versoes'
@@ -67,7 +69,7 @@ try {
 
     # 2) pouco para dizer: uma fonte, um template, sem pasta nova, sem upscaler
     Reset-Out
-    Write-CuraSuccessSummary -PluginSummary 'cura | ferramentas v1.3.0' -VersionsList '2026' -FontsCount 1 -TemplateCount 1 -OrganizacaoRoot '' -PhotoshopCount 0 -PhotoshopDir $ps -BelowMinNote '' -LogPath $log
+    Invoke-Summary @{ PluginSummary = 'cura | ferramentas v1.3.0'; VersionsList = '2026'; FontsCount = 1; TemplateCount = 1; OrganizacaoRoot = ''; PhotoshopCount = 0; PhotoshopDir = $ps; BelowMinNote = ''; LogPath = $log }
     Has '- 1 fonte instalada' 'singular de fonte'
     Has '- template CURA instalado (seu modelo' 'template em uma versao'
     Hasnt 'pasta de organiza' 'sem pasta quando nao foi criada agora'
@@ -76,19 +78,19 @@ try {
 
     # 3) auto-update indisponivel: nao promete
     Reset-Out
-    Write-CuraSuccessSummary -PluginSummary 'cura | ferramentas v1.3.0' -VersionsList '2026' -FontsCount 0 -TemplateCount 0 -OrganizacaoRoot '' -PhotoshopCount 0 -PhotoshopDir $ps -UpdaterFailed -BelowMinNote '' -LogPath $log
+    Invoke-Summary @{ PluginSummary = 'cura | ferramentas v1.3.0'; VersionsList = '2026'; FontsCount = 0; TemplateCount = 0; OrganizacaoRoot = ''; PhotoshopCount = 0; PhotoshopDir = $ps; UpdaterFailed = $true; BelowMinNote = ''; LogPath = $log }
     Hasnt 'a biblioteca se atualiza sozinha' 'nao promete atualizacao sozinha quando falhou'
     Has ('n' + $a + 'o foi poss' + $i + 'vel ativar neste computador') 'diz que nao foi possivel ativar'
     Has 'rode este instalador de novo quando o suporte avisar' 'orienta reinstalar'
 
     # 4) SketchUp antigo mantido sem atualizacao
     Reset-Out
-    Write-CuraSuccessSummary -PluginSummary 'cura | ferramentas v1.3.0' -VersionsList '2026' -FontsCount 0 -TemplateCount 0 -OrganizacaoRoot '' -PhotoshopCount 0 -PhotoshopDir $ps -BelowMinNote 'o cura | ferramentas continua no SketchUp 2017.' -LogPath $log
+    Invoke-Summary @{ PluginSummary = 'cura | ferramentas v1.3.0'; VersionsList = '2026'; FontsCount = 0; TemplateCount = 0; OrganizacaoRoot = ''; PhotoshopCount = 0; PhotoshopDir = $ps; BelowMinNote = 'o cura | ferramentas continua no SketchUp 2017.'; LogPath = $log }
     Has ('aten' + $c + $a + 'o: o cura | ferramentas continua no SketchUp 2017.') 'aviso de versao antiga'
 
     # 5) plugin de outro canal (Extension Warehouse): nao afirma que instalou plugin
     Reset-Out
-    Write-CuraSuccessSummary -PluginSummary '' -VersionsList '2026' -FontsCount 0 -TemplateCount 0 -OrganizacaoRoot '' -PhotoshopCount 0 -PhotoshopDir $ps -BelowMinNote '' -LogPath $log
+    Invoke-Summary @{ PluginSummary = ''; VersionsList = '2026'; FontsCount = 0; TemplateCount = 0; OrganizacaoRoot = ''; PhotoshopCount = 0; PhotoshopDir = $ps; BelowMinNote = ''; LogPath = $log }
     Has 'Extension Warehouse' 'cita a Warehouse'
     Hasnt 'instalado no SketchUp' 'nao afirma que instalou o plugin'
     Hasnt 'abra o SketchUp e confira' 'nao manda abrir o menu'
