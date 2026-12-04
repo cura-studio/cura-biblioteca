@@ -1,15 +1,15 @@
 {
   "source_commit": "815e7ed933afb58785a5702ee32ff6b9ada2a30d",
   "version": "1.3.0",
-  "biblioteca_version": "10.4.1",
-  "planned_candidate_tag": "v10.4.1",
+  "biblioteca_version": "10.4.2",
+  "planned_candidate_tag": "v10.4.2",
   "publication_authorized": true,
   "signed_payload_sha256": "4a93bf7a2a045880cb6ab0cc68d9429c79c7a733d0b57a686155819ad4b5926a",
   "free_expires_at": "2027-06-30T03:00:00Z",
   "free_expires_label": "30/06/2027 00:00 Bras\u00edlia",
   "native_windows_tested": false,
-  "authorization_date": "2026-12-03",
+  "authorization_date": "2026-12-04",
   "distribution_channel": "biblioteca",
   "native_signature_validation": false,
-  "validation_note": "Plugin 1.3.0 unchanged from 10.4.0 (same signed payload, sha256 4a93bf7a...). 10.4.1 changes only the installers: install.sh and install.ps1 create the 00_ORGANIZACAO PASTA tree in Downloads once, never outside an existing Downloads, never in the uninstall snapshot. Mac tests (bash 3.2) and Windows PowerShell 5.1 tests passed in CI on master fc9db19. The installer change has not been run on a real student machine."
+  "validation_note": "Plugin 1.3.0 unchanged from 10.4.0 and 10.4.1 (same signed payload, sha256 4a93bf7a...). 10.4.2 changes only the installers: a friendlier final summary in install.sh, install.ps1 and the Setup.exe finish page (list of what was done, automatic-update notice, numbered next steps). When the Windows scheduler cannot be created, install.ps1 writes updater.falhou and the Setup.exe stops promising automatic updates. Mac (bash 3.2) and Windows PowerShell 5.1 tests passed in CI on master e6a7e34, and installer.iss compiled. The Setup.exe finish-page layout has not been seen on a real Windows machine, and the new installers have not run on a student machine."
 }

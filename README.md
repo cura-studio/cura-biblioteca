@@ -4,6 +4,22 @@
 
 A biblioteca cura reúne os plugins, fontes e template do método cura para SketchUp. Este instalador baixa sempre a versão mais recente diretamente do GitHub — não é preciso reinstalar manualmente a cada atualização; basta rodar o instalador de novo quando quiser atualizar (ele conserta a instalação existente).
 
+## atualização 10.4.2: mensagem de sucesso em lista
+
+O fim da instalação deixa de ser uma linha só. O instalador passa a listar o
+que foi feito (plugin e versões do SketchUp, template, pasta de organização,
+fontes e cura upscaler), a avisar que a biblioteca se atualiza sozinha, quando
+você entra no computador e uma vez por dia, com o SketchUp fechado, e a
+numerar os próximos passos. Só entra na lista o que aconteceu naquela
+instalação.
+
+No Windows, quem usa o `Setup.exe` lê a tela final do assistente, e é ela que
+traz a lista. Se o agendador do Windows não puder ser criado, por política ou
+permissão, o instalador grava `updater.falhou` e a tela final deixa de
+prometer a atualização automática: pede para rodar o instalador de novo quando
+o suporte avisar. A linha `resumo: ok / ...` continua no log para o suporte. O
+plugin segue o Ferramentas 1.3.0, sem mudança.
+
 ## atualização 10.4.1: pasta de organização nos Downloads
 
 O instalador passa a criar a pasta de organização do cura, a mesma
