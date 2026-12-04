@@ -243,11 +243,26 @@ Três coisas para saber antes de puxar o freio:
 - **Ele apaga plugin de terceiro.** Toda release publicada até a 9.1.1 carrega `remove: ["TT_Lib2", "TT_CleanUp", "TT_EdgeTools", ...]`, e o instalador dessas versões aplica a lista apagando de verdade, sem cópia no porão de recuperação. Como o rollback faz a máquina rodar o instalador da release antiga, voltar pra uma delas deleta TT_Lib2/CleanUp/EdgeTools do aluno e quebra Solid Inspector², Vertex Tools e QuadFace Tools. O custo some quando a release cheia anterior for uma com `remove: []`.
 - **Onde `latest` cai hoje**: na `v9.0.1-rc1` (biblioteca 9.0.1, plugin 0.8.1). Não existe tag `v9.0.1`, e não é a 9.1.1 — a `v9.1.0-rc1` e a `v9.1.1-rc1` seguem marcadas pre-release. São duas gerações pra trás; pra encurtar o downgrade, promova antes a `v9.1.1-rc1` a release cheia.
 
+## instalador mac (DMG)
+
+`macos/` gera o `BibliotecaCURA.dmg`: um app **Instalar Biblioteca CURA** assinado com Developer ID e notarizado pela Apple, para o aluno instalar sem Terminal. O app é um bootstrapper fino, como o `Setup.exe`: a cada execução baixa o `install.sh` da release latest (e só usa a cópia embutida se o download falhar) e roda sem terminal, com janelas do macOS no lugar das perguntas. Só faz instalação/atualização; desinstalar e limpar continuam pelo Terminal.
+
+| arquivo | o quê |
+|---|---|
+| `macos/instalador.applescript` | as janelas (boas-vindas, "feche o SketchUp", progresso, resumo final) |
+| `macos/executar.sh` | baixa e roda o `install.sh`; escreve progresso, título e mensagem pro app |
+| `macos/build-dmg.sh` | monta, assina, notariza e grampeia app e DMG — roda **no Mac** |
+| `macos/icone-1024.png` | ícone do app (o `.icns` é gerado no build) |
+
+Gerar (no Mac, da raiz do repositório): `./macos/build-dmg.sh` → `macos/dist/BibliotecaCURA.dmg`. Precisa, uma vez por Mac, do certificado **Developer ID Application** do time no chaveiro (`security find-identity -v -p codesigning`) e do perfil de notarização `cura-notary` (`xcrun notarytool store-credentials cura-notary --apple-id <e-mail> --team-id <TEAM>`). O script para no primeiro passo que falhar e mostra o log da Apple se a notarização for recusada.
+
+Como o app baixa o `install.sh` de cada release, o DMG só precisa ser refeito quando algo em `macos/` mudar. Teste de verdade: baixar o DMG pelo navegador e abrir (arquivo gerado no próprio Mac não tem quarentena e não passa pelo Gatekeeper).
+
 ## identidade visual
 
 Para mudar o ícone e as imagens do assistente de instalação, edite o logotipo de origem em `assets/` e rode `python3 tools/make_assets.py`. Os binários gerados (`windows/wizard-large.bmp`, `windows/wizard-small.bmp`, `windows/cura.ico`) entram no repositório junto com o resto — não são baixados em tempo de instalação.
 
 ## roadmap
 
-- **Assinatura de código** (Windows e Mac): os slots já existem no instalador e no script; falta só o certificado.
+- **Assinatura de código**: no Mac, o DMG já sai assinado e notarizado (seção "instalador mac (DMG)"); no Windows os slots existem no instalador, falta o certificado.
 - **Plugin por assinatura**: os dois instaladores já honram uma `url` absoluta em `plugins[]` — trocar esse campo por um endpoint autenticado restringe o download a quem tem assinatura ativa, sem mudar o instalador. O mesmo campo em `fonts` é reservado: está no schema, mas ainda não é lido por nenhum dos dois.
