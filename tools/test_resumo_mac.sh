@@ -33,6 +33,8 @@ hasnt() { if printf '%s\n' "$OUT" | grep -qF -- "$1"; then fail "nao devia estar
 
 # 1) instalacao completa (o caso real do Gui: 1 SketchUp, fontes, template, upscaler, pasta)
 OUT="$(FONTS=17 PS=3 ITEM1='template CURA instalado (seu modelo padrão não foi alterado)' ITEM2='pasta de organização criada em: /Users/aluno/Downloads/00_ORGANIZAÇÃO PASTA' render 'cura | ferramentas v1.3.0' '2027' '')"
+# CONTRATO COM O APP DO DMG: macos/executar.sh decide o texto do aviso final procurando
+# "tudo pronto!" na saida do install.sh. Mudar essa frase quebra o aviso do app.
 has "tudo pronto! a biblioteca cura está instalada"
 has "- plugin cura | ferramentas v1.3.0 instalado no SketchUp 2027"
 has "- template CURA instalado (seu modelo padrão não foi alterado)"

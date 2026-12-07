@@ -4,6 +4,21 @@
 
 A biblioteca cura reúne os plugins, fontes e template do método cura para SketchUp. Este instalador baixa sempre a versão mais recente diretamente do GitHub — não é preciso reinstalar manualmente a cada atualização; basta rodar o instalador de novo quando quiser atualizar (ele conserta a instalação existente).
 
+## atualização 10.4.3: a pasta de organização volta se você apagar
+
+A `00_ORGANIZAÇÃO PASTA`, na pasta Downloads, volta a ser criada quando não
+existe mais. Isso acontece quando você roda o instalador de novo, mesmo sem
+versão nova, e quando sai uma atualização da biblioteca. A verificação que o
+Mac e o Windows fazem todo dia, quando não há versão nova, não mexe em nada.
+
+Se a pasta já está no lugar, o instalador não toca em nada: nem completa uma
+subpasta que você tenha apagado. O resumo no fim da instalação diz se a pasta
+foi criada agora ou se já estava lá. Isso substitui o que a 10.4.1 dizia ("criada
+uma única vez"). Segue valendo que o instalador só entra numa pasta Downloads
+que já existe, nunca sobrescreve nem apaga nada e não inclui a pasta no
+`--uninstall`. A tela final do `Setup.exe` deixou de dizer "criada só na
+primeira vez". O plugin segue o Ferramentas 1.3.0, sem mudança.
+
 ## atualização 10.4.2: mensagem de sucesso em lista
 
 O fim da instalação deixa de ser uma linha só. O instalador passa a listar o
